@@ -1,0 +1,25 @@
+{
+  "name": "30秒アホラマ",
+  "short_name": "アホラマ",
+  "description": "大真面目な美術館。展示は、全部アホなラマ。1回30秒、失敗したら終わりのおバカゲーム全10本。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2f3024",
+  "theme_color": "#2f3024",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

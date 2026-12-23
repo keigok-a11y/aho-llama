@@ -667,9 +667,9 @@ GAMES.push({
 // ==== js/games/shot.js
 // まっすぐ飛ばせ: 引っぱって放す。風に流され、通行人にじゃまされる
 GAMES.push({
-  id: 'shot', name: 'まっすぐ飛ばせ', rule: '引っぱってはなす。\n風にまけるな',
+  id: 'shot', name: 'まっすぐ飛ばせ', rule: '画面のどこでも、\n下に短く引いてはなす',
   make(api) {
-    const { lv } = api, need = lv < 3 ? 3 : 4, SX = W / 2, SY = 385, PULL = 95;
+    const { lv } = api, need = lv < 3 ? 3 : 4, SX = W / 2, SY = 385, PULL = 95, GAIN = 1.6; // 指の動きは短くてすむように、ゴムは指の1.6倍のびる
     const g = { hits: 0, drag: null, off: { x: 0, y: 0 }, fly: null, wind: 0, target: null, walker: null, trail: [], leaves: Array.from({ length: 9 }, () => ({ x: rnd(0, W), y: rnd(80, 330), r: rnd(0, 6) })) };
     const hero = { v: V8(), fur: pick(FUR), face: 'normal' };
     const setup = () => {
@@ -709,8 +709,9 @@ GAMES.push({
       const w = g.wind / 700 * 90, d = Math.sign(w); seg(c, [[SX - w, 18], [SX + w, 18]], 4, '#3a1f22'); seg(c, [[SX + w - d * 12, 8], [SX + w, 18], [SX + w - d * 12, 28]], 4, '#3a1f22');
     };
     g.down = p => { if (!g.fly) g.drag = p; };
-    g.move = p => { if (!g.drag) return; const x = p.x - g.drag.x, y = Math.max(0, p.y - g.drag.y), d = Math.hypot(x, y), k = d > PULL ? PULL / d : 1; g.off = { x: x * k, y: y * k }; };
+    g.move = p => { if (!g.drag) return; const x = (p.x - g.drag.x) * GAIN, y = Math.max(0, p.y - g.drag.y) * GAIN, d = Math.hypot(x, y), k = d > PULL ? PULL / d : 1; g.off = { x: x * k, y: y * k }; };
     g.up = () => { if (g.drag) { g.drag = null; g.shoot(g.off); } };
+    g.cancel = () => { if (g.drag) { g.drag = null; reset(); } }; // スマホ側の操作に取られたときは、飛ばさずに戻す
     return g;
   },
 });
@@ -913,7 +914,7 @@ const HAIR = {
 GAMES.push({
   id: 'shave', name: '毛刈り職人', rule: '茶色いボサ毛だけ刈れ。\n白い毛は残せ',
   make(api) {
-    const { lv } = api, CX = W / 2, CY = 150, RX = 158, RY = 142, step = lv < 3 ? 34 : 30, R = step * .5, name = pick(Object.keys(HAIR)), keep = HAIR[name];
+    const { lv } = api, CX = W / 2, CY = 150, RX = 128, RY = 142, step = lv < 3 ? 34 : 30, R = step * .5, name = pick(Object.keys(HAIR)), keep = HAIR[name];
     const g = { tufts: [], last: null, name, miss: 0, hero: maybeStar({ v: V8(), fur: pick(FUR), face: 'normal' }, lv, .7) };
     for (let y = CY - RY + 14, j = 0; y < CY + RY + 14; y += step * .92, j++) for (let x = CX - RX + (j % 2) * step / 2; x <= CX + RX; x += step) { const u = (x - CX) / RX, v = (y - CY) / RY; if (u * u + v * v < 1.02) g.tufts.push({ x: x + rnd(-2, 2), y, keep: keep(u, v), v: int(0, 2), fly: null }); }
     const left = () => g.tufts.filter(t => !t.keep && !t.fly).length; g.total = left(); api.say('なぞって刈れ。');
@@ -1135,8 +1136,9 @@ GAMES.push({
     say(`${def.name}で力つきた。`); const text = `30秒アホラマで ${s.toLocaleString()}点（${n}面クリア）。称号は「${name}」。`;
     panel({ tag: place === 0 ? 'ゲームオーバー　新記録' : 'ゲームオーバー', big: s.toLocaleString(), text: `${n}面クリア　称号「${name}」`, list, a: ['もう1回', () => begin()], b: ['タイトル', title], c: ['結果をコピー', b => navigator.clipboard?.writeText(text).then(() => { b.textContent = 'コピーした'; }, () => { b.textContent = 'コピーできず'; })] });
   }
+  const drop = () => game && (game.cancel || game.up)?.(); // 指が離れたことにする（操作としては数えない）
   function pause() {
-    if (!['play', 'card', 'after', 'resume'].includes(mode)) return; back = mode === 'resume' ? 'play' : mode; setMode('pause'); $('again').hidden = true; game?.up?.();
+    if (!['play', 'card', 'after', 'resume'].includes(mode)) return; back = mode === 'resume' ? 'play' : mode; setMode('pause'); $('again').hidden = true; drop();
     panel({ big: '休憩中', text: 'ラマも休んでいます。', a: ['つづける', () => { panel(null); if (back !== 'play') return setMode(back); again = 1.8; setMode('resume'); }], b: ['やめる', title] });
   }
 
@@ -1176,7 +1178,11 @@ GAMES.push({
   const at = e => ({ x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale }), live = e => mode === 'play' && e.isPrimary;
   stage.addEventListener('pointerdown', e => { if (e.isPrimary) finger = at(e); if (!live(e)) return; e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch {} game.down?.(at(e)); });
   stage.addEventListener('pointermove', e => { if (finger && e.isPrimary) finger = at(e); if (live(e)) game.move?.(at(e)); });
-  for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => { if (e.isPrimary) finger = null; if (live(e)) game.up?.(at(e)); });
+  stage.addEventListener('pointerup', e => { if (e.isPrimary) finger = null; if (live(e)) game.up?.(at(e)); });
+  stage.addEventListener('pointercancel', e => { if (e.isPrimary) finger = null; if (live(e)) drop(); });
+  // 引っぱる操作を、スマホの「下に引いて更新・閉じる」「端から戻る」に取られないようにする
+  stage.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.cancelable && ['card', 'play', 'after', 'resume'].includes(mode)) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') return pause();
     if ((e.key === ' ' || e.key === 'Enter') && mode === 'play' && def.key && !e.repeat && document.activeElement?.id !== 'pause') { e.preventDefault(); game.down({ x: W / 2, y: H / 2, key: true }); }

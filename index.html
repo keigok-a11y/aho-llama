@@ -116,6 +116,9 @@ h1 small{display:block;font:800 .3em/1 var(--mincho);letter-spacing:.02em;margin
 @media(max-height:600px){h1{font-size:min(20vw,80px)}.grid button{min-height:44px}#p-big{font-size:30px}main{gap:8px;padding-block:8px 12px}#plate{min-height:56px;padding-block:5px 6px}.menu{gap:8px}#panel{gap:12px}}
 @media(max-height:460px){[data-mode=result] #stage,[data-mode=result] #p-list{display:none}h1 small{display:inline;font-size:.4em;margin-right:.3em}#plate{min-height:0}#work{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#minus.on{opacity:1}}
+
+.grid button small{display:block;font:500 13px/1.4 var(--sans);opacity:.75}
+#p-text{white-space:pre-line}
 </style>
 </head>
 <body data-mode="title" data-art="wet">
@@ -140,7 +143,7 @@ h1 small{display:block;font:800 .3em/1 var(--mincho);letter-spacing:.02em;margin
     <h1><small>30秒</small>アホラマ</h1>
     <p id="best"></p>
     <button id="start" class="go">はじめる</button>
-    <div class="row"><button id="solo" class="sub">1本だけ遊ぶ</button><button id="ranks" class="sub">記録</button><button id="setup" class="sub">設定</button></div>
+    <div class="row"><button id="endless" class="sub">エンドレス</button><button id="solo" class="sub">1本だけ遊ぶ</button><button id="ranks" class="sub">記録</button><button id="setup" class="sub">設定</button><button id="music" class="sub"></button></div>
   </section>
 </main>
 <script>
@@ -187,6 +190,63 @@ const sound = {
       lose: () => [400, 340, 280, 180].forEach((f, i) => T(f, f * .9, .18, 'sawtooth', .1, i * .15)),
     })[name]?.();
   },
+};
+</script>
+<script>
+// ==== js/bgm.js
+// BGM。楽譜をその場で鳴らす（録音は使わない）。曲はどれも作曲者の死後100年以上
+// 書き方: 音名+オクターブ:拍。r は休み。! は、わざと半音外す音（2回に1回だけ外す）
+const SONGS = {
+  // ムソルグスキー「展覧会の絵」プロムナード
+  walk: { bpm: 104, m: 'G4:1 F4:1 A#4:1 C5:.5 F5:.5 D5:1 C5:.5 F5:.5 D5:1 A#4:1 C5:1 G4:1 F4!:1', b: 'r:5 A#2:1 D3:1 G2:1 F2:1 D#3:1 F2:1' },
+  // ショパン「葬送行進曲」
+  grave: { bpm: 58, m: 'A#4:1 A#4:.75 A#4:.25 A#4:1 C#5:.75 C5:.25 C5:.75 A#4:.25 A#4:.75 A4:.25 A#4!:2', b: 'A#2:.5 F3:.5 F#2:.5 F#3:.5 A#2:.5 F3:.5 F#2:.5 F#3:.5 A#2:.5 F3:.5 F#2:.5 F#3:.5 A#2:.5 F3:.5 F#2:.5 F#3:.5' },
+  // オッフェンバック「天国と地獄」
+  cancan: { bpm: 152, m: 'C5:2 D5:.5 F5:.5 E5:.5 D5:.5 G5:1 G5:1 G5:.5 A5:.5 E5:.5 F5:.5 D5:1 D5:1 D5:.5 F5:.5 E5:.5 D5:.5 C5:.5 C6:.5 B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5!:.5', b: 'C3:.5 G3:.5 C3:.5 G3:.5 G2:.5 G3:.5 G2:.5 G3:.5 C3:.5 G3:.5 C3:.5 G3:.5 C3:.5 G3:.5 C3:.5 G3:.5 G2:.5 G3:.5 G2:.5 G3:.5 G2:.5 G3:.5 G2:.5 G3:.5 C3:.5 G3:.5 C3:.5 G3:.5 G2:.5 G3:.5 G2:.5 G3:.5' },
+  // グリーグ「山の魔王の宮殿にて」
+  aho: { bpm: 138, m: 'B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1 F4:.5 C#4:.5 F4:1 E4:.5 C4:.5 E4:1 B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5 A4:.5 F#4:.5 D4:.5 F#4:.5 A4!:2', b: 'B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1 B2:1 F#2:1' },
+  // サティ「ジムノペディ第1番」
+  memory: { bpm: 80, m: 'r:4 F#5:1 A5:1 G5:1 F#5:1 C#5:1 B4:1 C#5:1 D5:1 A4:3 F#4!:3', b: 'G2:1 B3:2 D2:1 A3:2 G2:1 B3:2 D2:1 A3:2 G2:1 B3:2 D2:1 A3:2' },
+  // ロッシーニ「ウィリアム・テル」序曲
+  shot: { bpm: 138, m: 'B4:.25 B4:.25 B4:.5 B4:.25 B4:.25 B4:.5 B4:.25 B4:.25 E5:.5 F#5:.5 G#5:.5 B4:.25 B4:.25 B4:.5 B4:.25 B4:.25 B4:.5 E5:.25 G#5:.25 F#5:.5 D#5:.5 B4:.5 B4:.25 B4:.25 B4:.5 B4:.25 B4:.25 B4:.5 B4:.25 B4:.25 E5:.5 F#5:.5 G#5:.5 E5:.25 G#5:.25 B5:1 A5:.25 G#5:.25 F#5:.5 E5:.5 G#5:.5 E5!:.5', b: 'E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 B2:.5 F#2:.5 B2:.5 F#2:.5 B2:.5 F#2:.5 B2:.5 F#2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5 E2:.5 B2:.5' },
+  // ブラームス「子守歌」
+  snot: { bpm: 88, m: 'E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5:1 B4:1.5 A4:.5 A4:1 G4:1 D4:.5 E4:.5 F4:2 D4:.5 E4:.5 F4:2 D4:.5 F4:.5 B4:.5 A4:.5 G4:1 B4:1 C5!:2', b: 'r:1 C3:1 G3:2 C3:1 G3:2 F2:1 C3:2 C3:1 G3:2 G2:1 D3:2 G2:1 D3:2 G2:1 D3:2 C3:2' },
+  // ベートーヴェン「運命」
+  button: { bpm: 150, m: 'r:.5 G4:.5 G4:.5 G4:.5 D#4:2 r:.5 F4:.5 F4:.5 F4:.5 D4!:2 r:.5 G4:.5 G4:.5 G4:.5 D#4:.5 G#4:.5 G#4:.5 G#4:.5 G4:.5 D#5:.5 D#5:.5 D#5:.5 C5:2', b: 'r:2 C3:2 r:2 B2:2 r:2 C3:2 C3:2 C3:2' },
+  // リムスキー＝コルサコフ「熊蜂の飛行」
+  spit: { bpm: 150, m: 'E6:.25 D#6:.25 D6:.25 C#6:.25 D6:.25 C#6:.25 C6:.25 B5:.25 C6:.25 B5:.25 A#5:.25 A5:.25 G#5:.25 G5:.25 F#5:.25 F5:.25 E5:.25 D#5:.25 D5:.25 C#5:.25 D5:.25 C#5:.25 C5:.25 B4:.25 C5:.25 B4:.25 A#4:.25 A4:.25 G#4:.25 G4:.25 F#4:.25 F4:.25 E4:.25 F4:.25 F#4:.25 G4:.25 G#4:.25 A4:.25 A#4:.25 B4:.25 C5:.25 C#5:.25 D5:.25 D#5:.25 E5:.25 F5:.25 F#5:.25 G5:.25 G#5:.25 A5:.25 A#5:.25 B5:.25 C6:.25 C#6:.25 D6:.25 D#6:.25 E6!:2', b: 'A2:1 E3:1 A2:1 E3:1 A2:1 E3:1 A2:1 E3:1 A2:1 E3:1 A2:1 E3:1 A2:1 E3:1 A2:1 E3:1' },
+  // ペツォールト「メヌエット」（バッハの曲として有名）
+  tower: { bpm: 126, m: 'D5:1 G4:.5 A4:.5 B4:.5 C5:.5 D5:1 G4:1 G4:1 E5:1 C5:.5 D5:.5 E5:.5 F#5:.5 G5:1 G4:1 G4:1 C5:1 D5:.5 C5:.5 B4:.5 A4:.5 B4:1 C5:.5 B4:.5 A4:.5 G4:.5 F#4:1 G4:.5 A4:.5 B4:.5 G4:.5 A4!:3', b: 'G3:2 A3:1 B3:3 C4:3 B3:3 A3:3 G3:3 D4:1 B3:1 G3:1 D4:1 D3:2' },
+  // ブラームス「ハンガリー舞曲第5番」
+  shave: { bpm: 126, m: 'D4:1.5 G4:.5 A#4:1.5 G4:.5 F#4:1.5 G4:.25 A4:.25 G4:2 D#4:1.5 F4:.25 D#4:.25 D4:2 C4:.5 D4:.5 A#3:.5 A3:.5 G3!:2', b: 'G2:.5 D3:.5 G2:.5 D3:.5 G2:.5 D3:.5 G2:.5 D3:.5 D3:.5 A2:.5 D3:.5 A2:.5 G2:.5 D3:.5 G2:.5 D3:.5 C3:.5 G2:.5 C3:.5 G2:.5 G2:.5 D3:.5 G2:.5 D3:.5 D3:.5 A2:.5 D3:.5 A2:.5 G2:.5 D3:.5 G2:.5 D3:.5' },
+  // J.S.バッハ「トッカータとフーガ」の出だし。最後の音がずり落ちる
+  fail: { bpm: 100, once: true, m: 'A5:.15 G5:.15 A5:1 r:.2 G5:.14 F5:.14 E5:.14 D5:.14 C#5:.4 D5~:1.4', b: 'A4:.15 G4:.15 A4:1 r:.2 G4:.14 F4:.14 E4:.14 D4:.14 C#4:.4 D4~:1.4' },
+};
+const bgm = {
+  on: store.get('bgm', false), now: null, song: null, at: [], timer: 0, rate: 1, sour: 0, out: null,
+  parse(s) { return s.split(' ').map(t => { const [, n, o, f, d] = t.match(/^([A-Gr]#?)(\d?)([!~]?):(.+)$/); return { hz: n === 'r' ? 0 : 440 * 2 ** (['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].indexOf(n) / 12 + +o - 4.75), d: +d, off: f === '!', slide: f === '~' }; }); },
+  play(name) { if (this.now === name && this.song && !this.song.once) { this.rate = 1; return; } this.stop(); this.now = name; if (this.on && name) this.start(); },
+  start() {
+    try {
+      sound.ac ??= new (window.AudioContext || window.webkitAudioContext)(); const ac = sound.ac; if (ac.state === 'suspended') ac.resume();
+      const S = SONGS[this.now]; S.tracks ??= [this.parse(S.m), this.parse(S.b)]; this.song = S; this.rate = 1; this.sour = 0;
+      this.out = ac.createGain(); this.out.gain.value = .55; this.out.connect(ac.destination); this.at = S.tracks.map(() => ({ i: 0, t: ac.currentTime + .08, loop: 0 })); this.timer = setInterval(() => this.feed(), 60); this.feed();
+    } catch {}
+  },
+  stop() { clearInterval(this.timer); this.timer = 0; this.song = null; if (this.out) { const o = this.out, t = sound.ac.currentTime; o.gain.setTargetAtTime(0, t, .03); setTimeout(() => o.disconnect(), 300); this.out = null; } },
+  // 少し先の音まで予約しておく
+  feed() {
+    const S = this.song, ac = sound.ac; if (!S || document.hidden) return;
+    this.at.forEach((p, k) => { const N = S.tracks[k]; if (p.t < ac.currentTime - .3) p.t = ac.currentTime + .05; while (p.t < ac.currentTime + .2) { if (p.i >= N.length) { if (S.once) return; p.i = 0; p.loop++; } const n = N[p.i++], d = n.d * 60 / S.bpm / this.rate; if (n.hz) this.note(n, p.t, d, k, p.loop); p.t += d; } });
+  },
+  note(n, t, d, k, loop) {
+    const ac = sound.ac, o = ac.createOscillator(), g = ac.createGain(), soft = sound.soft, vol = (k ? .05 : .075) * (soft ? 1.9 : 1), wrong = t < this.sour ? pick([-90, 70, -140]) : n.off && loop % 2 ? 100 : 0;
+    o.type = soft ? 'triangle' : k ? 'triangle' : 'square'; o.frequency.value = n.hz; o.detune.value = wrong; if (n.slide) o.detune.linearRampToValueAtTime(-900, t + d); 
+    const len = soft ? d * 1.1 : d * .85; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + Math.max(.06, len)); o.connect(g).connect(this.out); o.start(t); o.stop(t + Math.max(.07, len) + .02);
+  },
+  slip() { if (this.song && sound.ac) this.sour = sound.ac.currentTime + 1.1; }, // ミスすると、少しの間よれる
+  hurry(v) { this.rate = v ? 1.35 : 1; },
+  set(v) { this.on = v; store.set('bgm', v); const n = this.now; this.stop(); if (v && n) this.start(); },
 };
 </script>
 <script>
@@ -825,20 +885,21 @@ const SPIT = {
   kiss(P) { P.poly('M-14 0Q-6 -10 0 -5Q6 -10 14 0Q7 12 0 12Q-7 12 -14 0Z', '#b3202e'); P.poly('M-11 .6Q0 -2.4 11 .6Q0 5 -11 .6Z', '#5d1020'); P.dab(-5, 7, 3, 1.4, '#e08a80'); },
 };
 GAMES.push({
-  id: 'spit', name: 'ツバよけ', rule: '指で左右によけろ。\n当たったらおわり', hold: true, survive: lv => 11 + Math.min(5, lv),
+  id: 'spit', name: 'ツバよけ', rule: 'ぎりぎりでかわすほど高得点。\n当たったらおわり', hold: true, survive: lv => 11 + Math.min(8, lv),
   make(api) {
-    const { lv } = api, gap = Math.max(.56, 1.12 - lv * .06), PY = 440, HIT = 19;
-    const g = { x: W / 2, drag: null, spits: [], next: .7, dodged: 0, dead: false, hero: { v: V8(), fur: pick(FUR), face: 'normal' } };
+    const { lv } = api, gap = Math.max(.36, 1.14 - lv * .055), FAN = lv < 6 ? 3 : 5, PY = 440, HIT = 19;
+    const g = { x: W / 2, drag: null, spits: [], next: .7, dodged: 0, graze: 0, shots: 0, dead: false, hero: { v: V8(), fur: pick(FUR), face: 'normal' } };
     g.foes = [60, 180, 300].map(x => ({ x, y: 76, wind: 0, aim: 0, L: maybeStar({ v: V8(), fur: pick(FUR), face: 'normal', acc: 'hat' }, lv, .55) }));
     api.say('ツバがくるぞ。');
     g.update = dt => {
       if (g.dead) return; g.next -= dt;
-      if (g.next <= 0) { g.next = gap * rnd(.75, 1.25); const free = g.foes.filter(f => !f.wind); if (free.length) { const f = pick(free); f.wind = .5; f.L.face = 'puff'; } }
-      for (const f of g.foes) if (f.wind) { f.wind -= dt; if (f.wind <= 0) { f.wind = 0; f.L.face = 'normal'; const v = rnd(198, 238) + Math.min(lv, 9) * 13, tx = clamp(g.x + rnd(-70, 70), 20, W - 20), d = Math.hypot(tx - f.x, PY - f.y); g.spits.push({ k: f.L.who === 'handsome' ? 'rose' : f.L.who === 'madonna' ? 'kiss' : 'spit', x: f.x, y: f.y + 22, vx: (tx - f.x) / d * v, vy: (PY - f.y) / d * v }); api.sfx('spit'); } }
+      if (g.next <= 0) { g.next = gap * rnd(.75, 1.25); const free = g.foes.filter(f => !f.wind); if (free.length) { const f = pick(free), big = ++g.shots % 4 === 0; f.big = big; f.wind = big ? .8 : .45; f.L.face = 'puff'; if (big) api.say(pick(['でかいのがくる。', '3人分、ためてる。', 'うがいしてる。'])); } }
+      for (const f of g.foes) if (f.wind) { f.wind -= dt; if (f.wind <= 0) { f.wind = 0; f.L.face = 'normal'; const v = f.big ? 170 + Math.min(lv, 18) * 9 : rnd(196, 236) + Math.min(lv, 20) * 12, mid = g.x + rnd(-65, 65); for (let i = 0, n = f.big ? FAN : 1; i < n; i++) { const tx = n > 1 ? mid + (i - (n - 1) / 2) * 96 : clamp(mid, 20, W - 20), d = Math.hypot(tx - f.x, PY - f.y); g.spits.push({ k: f.L.who === 'handsome' ? 'rose' : f.L.who === 'madonna' ? 'kiss' : 'spit', x: f.x, y: f.y + 22, vx: (tx - f.x) / d * v, vy: (PY - f.y) / d * v }); } api.sfx('spit'); } }
       for (const s of g.spits) {
         s.x += s.vx * dt; s.y += s.vy * dt;
         if (Math.hypot(s.x - g.x, (s.y - PY) * .8) < HIT) { g.dead = true; g.hero.face = 'shock'; api.burst(g.x, PY, '#dfe6a6'); return api.lose(pick(['顔でうけた。', '見事に命中。', 'ぬるい。'])); }
-        if (s.y > H + 14) { s.gone = true; api.burst(s.x, s.y - 8, '#dfe6a6', 5); if (++g.dodged % 5 === 0) api.say(`${g.dodged}発よけた。`); }
+        if (!s.near && s.y > PY - 6 && Math.abs(s.x - g.x) < 40) { s.near = true; g.graze++; api.bonus(20); api.sfx('tap'); api.burst(s.x, PY, '#f6d65a', 6); api.say(`かすった。+20（${g.graze}回）`); }
+        if (s.y > H + 14) { s.gone = true; api.burst(s.x, s.y - 8, '#dfe6a6', 5); g.dodged++; }
       }
       g.spits = g.spits.filter(s => !s.gone);
     };
@@ -850,7 +911,7 @@ GAMES.push({
     g.down = p => { g.drag = { p: p.x, x: g.x }; };
     g.move = p => { if (!g.drag || g.dead) return; const n = clamp(g.drag.x + (p.x - g.drag.p) * 1.25, 24, W - 24); g.vx = clamp((n - g.x) * 2, -14, 14); g.x = n; };
     g.up = () => { g.drag = null; g.vx = 0; };
-    g.end = () => `${g.dodged}発よけきった。`;
+    g.end = () => `${g.dodged}発よけて、${g.graze}発かすった。`;
     return g;
   },
 });
@@ -945,7 +1006,7 @@ const DID = ['前転した。', '急に光った。', 'ラマだった。', 'ピ
 GAMES.push({
   id: 'straight', name: '真顔がまん', rule: '会議中です。\n連打で笑いをこらえろ', key: true, survive: lv => 11 + Math.min(4, lv),
   make(api) {
-    const { lv } = api, hard = 1 + Math.min(lv - 1, 6) * .5, base = 14 + hard * 2.5, g = { v: 28, boost: 0, next: 1, gag: '静かにしてください。', hop: 0, press: 0, out: false }, hero = maybeStar({ v: V8(), fur: pick(FUR), face: 'normal', acc: pick(['bow', 'glasses']) }, lv, .75);
+    const { lv } = api, hard = 1 + Math.min(lv - 1, 6) * .5 + Math.max(0, lv - 7) * .2, base = 14 + hard * 2.5, g = { v: 28, boost: 0, next: 1, gag: '静かにしてください。', hop: 0, press: 0, out: false }, hero = maybeStar({ v: V8(), fur: pick(FUR), face: 'normal', acc: pick(['bow', 'glasses']) }, lv, .75);
     api.say('笑ったらおわり。');
     g.update = dt => {
       if (g.out) return; g.next -= dt; g.boost = Math.max(0, g.boost - dt); g.hop = Math.max(0, g.hop - dt); g.press = Math.max(0, g.press - dt);
@@ -980,23 +1041,27 @@ function polyPath(cells, S = 100, inset = 5, R = 30) {
   return d + 'Z';
 }
 GAMES.push({
-  id: 'train', name: '満員電車ラマ', rule: 'すき間にぴったり\nラマを押しこめ',
+  id: 'train', name: '満員電車ラマ', rule: 'すき間をぴったり埋めろ。\n乗れないラマもいる', time: lv => lv < 3 ? 32 : Math.max(26, 50 - lv * 2),
   make(api) {
     const SEAT = ['#ece7da', '#ece7da', '#ece7da', '#c8362b', '#2a4d8f', '#e2b632', '#d8d2c4'];
-    const { lv } = api, C = 60, COLS = 5, ROWS = 5, GX = 30, GY = 4, k = lv < 3 ? 3 : 4, TS = k < 4 ? .46 : .38, TY = 412, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    const g = { pieces: [], hold: null, crowd: [], done: false }; let hole;
+    const { lv } = api, C = 60, COLS = 5, ROWS = 5, GX = 30, GY = 4, cars = lv < 3 ? 1 : 2; let k, TS; const TY = 412, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const g = { pieces: [], hold: null, crowd: [], done: false, car: 0 }; let hole;
+    const build = () => { g.car++; g.done = false; g.crowd = []; const n0 = 4, extra = lv > 1 && (g.car === cars) ? 1 : 0; k = n0;
     for (let tries = 0; tries < 200; tries++) { // 先に答えの置き方を決めてから、残りを乗客で埋める
       const used = new Set(), out = []; let ok = true;
       for (let i = 0; i < k && ok; i++) {
-        const size = i === 0 ? 4 : int(2, 4), free = []; for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (!used.has(x + ',' + y) && (!i || dirs.some(([a, b]) => used.has(x + a + ',' + (y + b))))) free.push([x, y]);
+        const size = i === 0 ? 4 : int(lv < 2 ? 2 : 3, 4), free = []; for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (!used.has(x + ',' + y) && (!i || dirs.some(([a, b]) => used.has(x + a + ',' + (y + b))))) free.push([x, y]);
         const cells = free.length ? [pick(free)] : []; if (cells.length) used.add(cells[0].join());
         while (cells.length && cells.length < size) { const c = []; for (const [x, y] of cells) for (const [a, b] of dirs) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < COLS && Y < ROWS && !used.has(X + ',' + Y)) c.push([X, Y]); } if (!c.length) break; const n = pick(c); used.add(n.join()); cells.push(n); }
         ok = cells.length === size; out.push(cells);
       }
-      if (ok) { hole = used; const f = shuffle([...FUR]); g.pieces = shuffle(out).map((cells, i) => { const mx = Math.min(...cells.map(c => c[0])), my = Math.min(...cells.map(c => c[1])), n = cells.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); return { cells: n, ans: [mx, my], w: Math.max(...n.map(c => c[0])) + 1, h: Math.max(...n.map(c => c[1])) + 1, fur: f[i], face: pick(['normal', 'smile', 'tongue', 'brow', 'teeth', 'jaw']), slot: i, at: null, x: 0, y: 0 }; }); break; }
+      if (ok) { hole = used; if (extra) { // 乗れないラマ。形は、正解のどれとも違うものにする
+        const key = cs => { const mx = Math.min(...cs.map(c => c[0])), my = Math.min(...cs.map(c => c[1])); return cs.map(([x, y]) => (x - mx) + ',' + (y - my)).sort().join('|'); }, have = out.map(key), odd = [[[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]], [[0, 0], [0, 1], [1, 1], [1, 2], [2, 2]]].filter(c => !have.includes(key(c))); out.push(Object.assign(pick(odd), { odd: true })); }
+      k = out.length; TS = k < 5 ? .38 : .31; const f = shuffle([...FUR]); g.pieces = shuffle(out).map((cells, i) => { const mx = Math.min(...cells.map(c => c[0])), my = Math.min(...cells.map(c => c[1])), n = cells.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); return { cells: n, ans: cells.odd ? null : [mx, my], w: Math.max(...n.map(c => c[0])) + 1, h: Math.max(...n.map(c => c[1])) + 1, fur: f[i], face: pick(['normal', 'smile', 'tongue', 'brow', 'teeth', 'jaw']), slot: i, at: null, x: 0, y: 0 }; }); break; }
     }
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!hole.has(x + ',' + y)) g.crowd.push({ x, y, ph: rnd(0, 6), seat: pick(SEAT), L: maybeStar({ v: V8(), fur: pick(FUR), face: pick(['sleep', 'normal', 'angry', 'normal']), acc: pick([null, null, 'glasses', 'hat', 'bow']) }, lv, .3) });
-    api.say('まだ乗れます。');
+    api.say(cars > 1 ? `${g.car}両目。まだ乗れます。` : 'まだ乗れます。'); };
+    build();
     const slotX = i => W / k * (i + .5), home = p => [slotX(p.slot) - p.w * C * TS / 2, TY - p.h * C * TS / 2];
     const fits = (p, X, Y) => p.cells.every(([x, y]) => hole.has(X + x + ',' + (Y + y)) && !g.pieces.some(q => q !== p && q.at && q.cells.some(([a, b]) => q.at[0] + a === X + x && q.at[1] + b === Y + y)));
     const cellAt = p => [Math.round((p.x - GX) / C), Math.round((p.y - GY) / C)];
@@ -1019,8 +1084,8 @@ GAMES.push({
     };
     g.move = p => { if (g.hold) lift(p); };
     g.up = () => {
-      const h = g.hold; if (!h) return; g.hold = null; const [X, Y] = cellAt(h);
-      if (fits(h, X, Y)) { h.at = [X, Y]; api.sfx('land'); api.burst(GX + (X + h.w / 2) * C, GY + (Y + h.h / 2) * C, '#f6d65a', 8); const n = g.pieces.filter(q => !q.at).length; if (!n) { g.done = true; return api.win('ドアが閉まります。'); } api.say(pick(['もっと詰めて。', 'ちょっと失礼。', '奥へどうぞ。'])); }
+      const h = g.hold; if (!h) return; g.hold = null; if (g.done) return; const [X, Y] = cellAt(h);
+      if (fits(h, X, Y)) { h.at = [X, Y]; api.sfx('land'); api.burst(GX + (X + h.w / 2) * C, GY + (Y + h.h / 2) * C, '#f6d65a', 8); const n = hole.size - g.pieces.reduce((a, q) => a + (q.at ? q.cells.length : 0), 0); if (!n) { g.done = true; if (g.car < cars) { api.sfx('good'); api.say('満員。次の車両へ。'); api.later(.7, build); return; } return api.win('ドアが閉まります。'); } api.say(pick(['もっと詰めて。', 'ちょっと失礼。', '奥へどうぞ。'])); }
       else if (h.y < 300) { api.miss(); api.sfx('bad'); api.say(pick(['はみ出てます。', 'そこは人の足。', '入らない。'])); }
     };
     return g;
@@ -1041,7 +1106,7 @@ GAMES.push({
 
   const setMode = m => { mode = m; document.body.dataset.mode = m; };
   const say = s => { $('say').textContent = s; };
-  const level = () => run.lv || Math.floor((run.n - 1) / 4) + 1;
+  const level = () => run.endless ? run.n : run.lv || Math.floor((run.n - 1) / 4) + 1;
   const setArt = a => { bigArt = a; document.body.dataset.art = a; sound.soft = a === 'wet'; };
   const setRoom = id => { const [field, ink, wall] = ROOM[id] || ['#d9c79a', '#211a24', '#2f3024'], s = document.body.style; s.setProperty('--field', field); s.setProperty('--field-ink', ink); s.setProperty('--wall', wall); };
 
@@ -1081,8 +1146,11 @@ GAMES.push({
 
   function title() {
     game = null; waits = []; flow = []; bits = []; shut(); panel(null); scene = 'title'; setRoom('title'); setMode('title'); setArt(opt.art === 'dot' ? 'dot' : 'wet');
-    const r = ranks()[0]; $('best').textContent = r ? `最高 ${r.s.toLocaleString()}点（${r.n}面）` : '';
+    const r = ranks()[0]; $('best').textContent = r ? `最高 ${r.s.toLocaleString()}点（${r.n}面）` : ''; bgm.play('walk'); musicLabel();
   }
+  const musicLabel = () => { $('music').textContent = bgm.on ? 'BGM あり' : 'BGM なし'; };
+  const best = () => store.get('endless', {});
+  const endlessMenu = () => { const B = best(); panel({ big: 'エンドレス', text: '1本を、失敗するまで。1面ごとに難しくなる。', extra: [box('grid', ...GAMES.map(g => { const b = btn(g.name, () => begin(g, null, 0, true)), m = document.createElement('small'); m.textContent = B[g.id] ? `最高 ${B[g.id]}面` : '未挑戦'; b.append(m); return b; }))], b: ['もどる', title] }); };
   function settings() {
     const row = (name, key, list) => box('seg', Object.assign(document.createElement('span'), { textContent: name }), ...list.map(([v, t]) => btn(t, () => { if (key === 'sound') { sound.on = v; store.set('sound', v); sound.play('good'); } else { opt[key] = v; store.set(key, v); Art.clear(); setArt(opt.art === 'dot' ? 'dot' : 'wet'); } settings(); }, (key === 'sound' ? sound.on : opt[key]) === v)));
     panel({ big: '設定', extra: [row('絵柄', 'art', [['mix', 'まぜる'], ['wet', '水彩'], ['dot', 'ドット']]), row('ドット', 'dot', [['rough', 'あらい'], ['fine', '細かい'], ['super', '極細']]), row('音', 'sound', [[false, 'なし'], [true, 'あり']])], a: ['もどる', title] });
@@ -1091,27 +1159,27 @@ GAMES.push({
   const rankMenu = () => { const l = ranks(); panel({ big: '記録', text: l.length ? '' : 'まだ記録がありません。', list: l, a: ['もどる', title] }); };
 
   // ---- 進行
-  function begin(solo = null, art = null, lv = 0) { run = { n: 0, score: 0, queue: [], solo, art, lv, slips: 0, streak: 0 }; $('score').textContent = '0'; nextStage(); }
+  function begin(solo = null, art = null, lv = 0, endless = false) { run = { n: 0, score: 0, queue: [], solo, art, lv, endless, slips: 0, streak: 0, bonus: 0 }; $('score').textContent = '0'; nextStage(); }
   function shut() { $('intro').hidden = $('verdict').hidden = $('again').hidden = true; }
   function nextStage() {
     run.n++;
     if (!run.queue.length) { run.queue = shuffle([...GAMES]); if (run.queue[0] === def) run.queue.push(run.queue.shift()); }
-    def = run.solo || run.queue.shift(); game = null; waits = []; flow = []; bits = []; run.slips = 0; scene = 'card_' + def.id; Art.clear(); shut(); panel(null);
+    def = run.solo || run.queue.shift(); game = null; waits = []; flow = []; bits = []; run.slips = run.bonus = 0; scene = 'card_' + def.id; Art.clear(); shut(); panel(null);
     let a = run.art || (opt.art === 'mix' ? pick(['wet', 'dot']) : opt.art); if (!run.art && opt.art === 'mix' && run.streak >= 2) a = bigArt === 'wet' ? 'dot' : 'wet'; run.streak = a === bigArt ? run.streak + 1 : 1; setArt(a); // 同じ絵柄は続けて2回まで
     const lv = level(), s = starsAt(lv), fresh = !run.solo && (run.n - 1) % 4 === 0 && s.find(k => STARS[k].lv === lv); debut = fresh || null; // レベルが上がった面で、新しいラマが来館する
     const who = fresh || (chance(.45) && s.length ? pick(s) : null); guest = who ? { who, fur: STARS[who].fur } : { v: V8(), fur: pick(FUR), acc: pick([null, null, 'hat', 'glasses', 'bow', 'flower']) };
-    setRoom(def.id); setMode('card'); $('stage-no').textContent = run.solo ? '練習' : `第${run.n}面`; $('time').style.width = '100%'; $('time').className = ''; $('minus').classList.remove('on'); $('work').textContent = `${def.name}　${MEDIUM[a]}`; say(fresh ? `${STARS[fresh].name}、来館。` : 'まもなく始まります。');
+    setRoom(def.id); setMode('card'); $('stage-no').textContent = run.solo && !run.endless ? '練習' : `第${run.n}面`; $('time').style.width = '100%'; $('time').className = ''; $('minus').classList.remove('on'); $('work').textContent = `${def.name}　${MEDIUM[a]}`; say(fresh ? `${STARS[fresh].name}、来館。` : 'まもなく始まります。');
     $('i-name').textContent = def.name; $('i-rule').textContent = def.rule; $('i-star').textContent = fresh ? `${STARS[fresh].name}、来館。\n${STARS[fresh].in}` : ''; $('intro').hidden = false;
-    pace = fresh ? 1.1 : run.n === 1 ? 1 : .75; tickDown(3);
+    pace = fresh ? 1.1 : run.n === 1 ? 1 : run.endless ? .45 : .75; bgm.play({ straight: 'grave', train: 'cancan' }[def.id] || def.id); tickDown(3);
   }
   // 予告カードの3・2・1
   function tickDown(n) { if (!n) { sound.play('go'); return play(); } count = n; beat = 0; const e = $('i-count'); e.textContent = n; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; sound.play('tick'); if (n === 2) flow.push({ t: .35, fn: prepare }); flow.push({ t: pace, fn: () => tickDown(n - 1) }); }
   // ゲームの用意と最初の描画は、カウントダウンの間に済ませる（始まる瞬間に止まらないように）
   function prepare() {
-    const lv = level(); first = ''; full = left = def.survive ? def.survive(lv) : Math.max(18, 32 - lv * 2);
+    const lv = level(); first = ''; full = left = def.survive ? def.survive(lv) : (def.time ? def.time(lv) : Math.max(18, 32 - lv * 2)) * (run.endless ? Math.max(.45, 1 - Math.max(0, lv - 6) * .035) : 1);
     game = def.make({
-      lv, say: t => { mode === 'card' ? first = t : say(t); }, sfx: n => sound.play(n), burst, later: (t, fn) => waits.push({ t, fn }), win: m => finish(true, m), lose: m => finish(false, m), miss: () => { run.slips++; },
-      penalty(s) { run.slips++; left -= s; flash = .25; sound.play('bad'); const m = $('minus'); m.textContent = `−${s}秒`; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); },
+      lv, say: t => { mode === 'card' ? first = t : say(t); }, sfx: n => sound.play(n), burst, later: (t, fn) => waits.push({ t, fn }), win: m => finish(true, m), lose: m => finish(false, m), miss: () => { run.slips++; bgm.slip(); }, bonus: n => { run.bonus += n; },
+      penalty(s) { run.slips++; bgm.slip(); left -= s; flash = .25; sound.play('bad'); const m = $('minus'); m.textContent = `−${s}秒`; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); },
     }); warm = true;
   }
   function play() {
@@ -1119,12 +1187,16 @@ GAMES.push({
   }
   function burst(x, y, k, n = 18) { if (CALM) return; for (let i = 0; i < n; i++) { const a = rnd(0, 6.3), v = rnd(80, 280); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: rnd(.4, .8), r: rnd(3, 7), k }); } }
   // 得点 = 基本点（レベルで増える）+ 残り時間 + ノーミス
-  function gain() { const lv = level(), base = 100 + (lv - 1) * 50, time = def.survive ? 150 : Math.round(Math.max(0, left) * 10), clean = run.slips ? 0 : 100; return { sum: base + time + clean, clean }; }
+  function gain() { const lv = level(), base = 100 + (lv - 1) * 50, time = def.survive ? 150 : Math.round(Math.max(0, left) * 10), clean = run.slips ? 0 : 100; return { sum: base + time + clean + run.bonus, clean }; }
   function finish(ok, msg) {
-    if (mode !== 'play') return; waits = []; setMode('after'); say(msg); sound.play(ok ? 'win' : 'lose'); const V = $('verdict'); let sub = '';
-    if (ok) { const g = gain(); sub = `+${g.sum}${g.clean ? '　ノーミス' : ''}`; if (!run.solo) { run.score += g.sum; $('score').textContent = run.score.toLocaleString(); } }
-    V.className = ok ? 'ok' : 'ng'; V.firstElementChild.textContent = ok ? 'クリア' : 'アホ。'; V.lastElementChild.textContent = sub; V.hidden = false;
-    flow.push({ t: ok ? 1.5 : 1.9, fn: () => run.solo ? soloEnd(ok) : ok ? nextStage() : result() });
+    if (mode !== 'play') return; waits = []; setMode('after'); say(msg); if (!ok && bgm.on) bgm.play('fail'); else sound.play(ok ? 'win' : 'lose'); const V = $('verdict'); let sub = '';
+    if (ok) { const g = gain(); sub = `+${g.sum}${g.clean ? '　ノーミス' : ''}`; if (!run.solo || run.endless) { run.score += g.sum; $('score').textContent = run.score.toLocaleString(); } }
+    V.className = ok ? 'ok' : 'ng'; V.firstElementChild.textContent = ok ? run.endless && run.n % 5 === 0 ? `${run.n}面突破` : 'クリア' : 'アホ。'; V.lastElementChild.textContent = sub; V.hidden = false;
+    flow.push({ t: ok ? run.endless && run.n % 5 ? .9 : 1.5 : bgm.on ? 2.6 : 1.9, fn: () => run.endless ? ok ? nextStage() : endlessEnd() : run.solo ? soloEnd(ok) : ok ? nextStage() : result() });
+  }
+  function endlessEnd() {
+    const n = run.n - 1, B = best(), old = B[def.id] || 0, name = n < 3 ? '見学者' : n < 6 ? '常連客' : n < 10 ? '学芸員' : n < 15 ? '館長' : '国宝', next = [3, 6, 10, 15].find(k => k > n); if (n > old) { B[def.id] = n; store.set('endless', B); }
+    ending(false); panel({ tag: `${def.name}　エンドレス${n > old ? '　新記録' : ''}`, big: `${n}面`, text: `${run.score.toLocaleString()}点　称号「${name}」${next ? `\n次の称号まで、あと${next - n}面` : ''}`, a: ['もう1回', () => begin(def, null, 0, true)], b: ['ほかのゲーム', () => { title(); endlessMenu(); }], c: ['タイトル', title] });
   }
   function soloEnd(ok) { ending(ok); panel({ tag: def.name, big: ok ? 'クリア' : '失敗', text: ok ? '役に立たない特技が増えた。' : 'アホに負けた。', a: ['もう1回', () => begin(run.solo, null, run.lv)], b: ['ほかのゲーム', () => { title(); soloMenu(); }], c: ['タイトル', title] }); }
   // 結果の額縁には、今回のラマが入る
@@ -1138,8 +1210,8 @@ GAMES.push({
   }
   const drop = () => game && (game.cancel || game.up)?.(); // 指が離れたことにする（操作としては数えない）
   function pause() {
-    if (!['play', 'card', 'after', 'resume'].includes(mode)) return; back = mode === 'resume' ? 'play' : mode; setMode('pause'); $('again').hidden = true; drop();
-    panel({ big: '休憩中', text: 'ラマも休んでいます。', a: ['つづける', () => { panel(null); if (back !== 'play') return setMode(back); again = 1.8; setMode('resume'); }], b: ['やめる', title] });
+    if (!['play', 'card', 'after', 'resume'].includes(mode)) return; bgm.stop(); back = mode === 'resume' ? 'play' : mode; setMode('pause'); $('again').hidden = true; drop();
+    panel({ big: '休憩中', text: 'ラマも休んでいます。', a: ['つづける', () => { panel(null); if (bgm.on) bgm.start(); if (back !== 'play') return setMode(back); again = 1.8; setMode('resume'); }], b: ['やめる', title] });
   }
 
   // ---- 毎フレーム
@@ -1159,7 +1231,7 @@ GAMES.push({
       clock += dt; beat += dt; step(flow, dt);
       if (mode === 'play') {
         left -= dt; step(waits, dt); if (mode === 'play') game.update?.(dt);
-        $('time').style.width = Math.max(0, left / full * 100) + '%'; $('time').className = !def.survive && left < 6 ? 'low' : '';
+        $('time').style.width = Math.max(0, left / full * 100) + '%'; $('time').className = !def.survive && left < 6 ? 'low' : ''; bgm.hurry(left < 6);
         if (mode === 'play' && left <= 0) def.survive ? finish(true, game.end()) : finish(false, '時間切れ。');
       }
       flash = Math.max(0, flash - dt);
@@ -1187,8 +1259,8 @@ GAMES.push({
     if (e.key === 'Escape') return pause();
     if ((e.key === ' ' || e.key === 'Enter') && mode === 'play' && def.key && !e.repeat && document.activeElement?.id !== 'pause') { e.preventDefault(); game.down({ x: W / 2, y: H / 2, key: true }); }
   });
-  document.addEventListener('visibilitychange', () => document.hidden && pause());
-  $('pause').onclick = () => { $('pause').blur(); pause(); }; $('start').onclick = () => { sound.play('tap'); begin(); }; $('solo').onclick = soloMenu; $('ranks').onclick = rankMenu; $('setup').onclick = settings;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); bgm.stop(); } else if (mode === 'title' && bgm.on) bgm.start(); });
+  $('pause').onclick = () => { $('pause').blur(); pause(); }; $('start').onclick = () => { sound.play('tap'); begin(); }; $('solo').onclick = soloMenu; $('endless').onclick = endlessMenu; $('music').onclick = () => { bgm.set(!bgm.on); musicLabel(); }; $('ranks').onclick = rankMenu; $('setup').onclick = settings;
 
   title(); requestAnimationFrame(frame);
   // 動作確認用。遊ぶときには使わない
